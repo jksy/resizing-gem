@@ -2,8 +2,10 @@
 
 module Resizing
   module HttpClientable
+    USER_AGENT = "resizing-gem/#{Resizing::VERSION} (ruby #{RUBY_VERSION}; faraday #{Faraday::VERSION})".freeze
+
     def http_client
-      @http_client ||= Faraday.new do |builder|
+      @http_client ||= Faraday.new(headers: { 'User-Agent' => USER_AGENT }) do |builder|
         builder.options[:open_timeout] = config.open_timeout
         builder.options[:timeout] = config.response_timeout
         builder.request :multipart
