@@ -58,6 +58,15 @@ PRE_PUSH_SKIP_TESTS=1 git push   # RuboCop だけにしてテストを省く
 
 `CHANGELOG.md` は v0.8.2 で更新を止めており、リリースノートは GitHub Releases に一本化している。
 
+### 旧バージョン系列のリリース
+
+旧系列への修正は保守用ブランチ `release/v<major>.<minor>.x`（例 `release/v1.3.x`）で行う。積極的には保守しておらず、必要になったときだけ使う。
+
+1. 保守用ブランチがなければ、その系列の最新タグから作る（`git branch release/v1.2.x v1.2.2` → push）
+2. `master` にマージした修正を cherry-pick し、保守用ブランチ向けの PR を出す。バージョンバンプも同じ手順で、`release` ラベルを付けた PR にする
+3. 保守用ブランチで `bundle exec rake release`
+4. GitHub の Releases で、"Previous tag" にその系列のひとつ前のタグを指定して "Generate release notes" を実行する。**"Set as the latest release" は外す**（最新版の表示が旧系列に変わらないようにするため）
+
 ## 言語ルール
 
 | 場所 | 言語 |
