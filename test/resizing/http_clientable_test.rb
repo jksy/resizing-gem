@@ -30,6 +30,16 @@ module Resizing
       assert_instance_of Faraday::Connection, http_client
     end
 
+    def test_user_agent_includes_gem_ruby_and_faraday_versions
+      expected = "resizing-gem/#{Resizing::VERSION} (ruby #{RUBY_VERSION}; faraday #{Faraday::VERSION})"
+
+      assert_equal expected, HttpClientable::USER_AGENT
+    end
+
+    def test_http_client_sends_user_agent
+      assert_equal HttpClientable::USER_AGENT, @client.http_client.headers['User-Agent']
+    end
+
     def test_http_client_has_open_timeout
       http_client = @client.http_client
 
