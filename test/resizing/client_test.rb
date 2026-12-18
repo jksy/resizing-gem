@@ -358,7 +358,8 @@ module Resizing
       client.post(sample_path, content_type: 'image/jpeg', temporary: true)
 
       expected = File.binread(sample_path)
-      assert_equal [expected, expected], fake.requests.map { |request| request[:image_content] }
+      sent = fake.requests.map { |request| request[:image_content] }
+      assert_equal [expected, expected], sent
     end
 
     def test_temporary_post_resends_from_the_position_the_io_was_given_at
@@ -368,7 +369,32 @@ module Resizing
 
       client.post(io, content_type: 'image/jpeg', filename: 'a.jpg', temporary: true)
 
-      assert_equal %w[body body], fake.requests.map { |request| request[:image_content] }
+      sent = fake.requests.map { |request| request[:image_content] }
+      assert_equal %w[body body], sent
+    end
+
+    # An IO-like object needs only read and rewind to be uploaded.
+    class RewindableReader
+      def initialize(content)
+        @io = StringIO.new(content)
+      end
+
+      def read(*args)
+        @io.read(*args)
+      end
+
+      def rewind
+        @io.rewind
+      end
+    end
+
+    def test_temporary_post_rewinds_io_without_pos_on_retry
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+
+      client.post(RewindableReader.new('body'), content_type: 'image/jpeg', filename: 'a.jpg', temporary: true)
+
+      sent = fake.requests.map { |request| request[:image_content] }
+      assert_equal %w[body body], sent
     end
 
     def test_confirm_retries_on_read_timeout

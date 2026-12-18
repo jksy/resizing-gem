@@ -59,11 +59,8 @@ module Resizing
       url = build_post_url
       params = build_post_params(filename_or_io, options, filename)
 
-      response = handle_faraday_error do
-        http_client.post(url, params) do |request|
-          request.headers['X-ResizingToken'] = config.generate_auth_header
-        end
-      end
+      # An unconfirmed duplicate of a temporary image is deleted by Resizing when it expires.
+      response = upload(url, params, resendable: options[:temporary] ? true : false)
 
       handle_create_response(response)
     end
@@ -95,7 +92,7 @@ module Resizing
     def confirm(image_id)
       url = build_confirm_url(image_id)
 
-      response = handle_faraday_error do
+      response = handle_faraday_error(resendable: true) do
         http_client.put(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end
@@ -107,7 +104,7 @@ module Resizing
     def delete(image_id)
       url = build_delete_url(image_id)
 
-      response = handle_faraday_error(idempotent: true) do
+      response = handle_faraday_error(resendable: true) do
         http_client.delete(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end
@@ -119,7 +116,7 @@ module Resizing
     def metadata(image_id, options = {})
       url = build_metadata_url(image_id)
 
-      response = handle_faraday_error(idempotent: true) do
+      response = handle_faraday_error(resendable: true) do
         http_client.get(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end
@@ -129,6 +126,28 @@ module Resizing
     end
 
     private
+
+    def upload(url, params, resendable:)
+      image = params[:image]
+      start = image.pos if image.respond_to?(:pos)
+      attempted = false
+      handle_faraday_error(resendable: resendable) do
+        # A retry after a timeout must send the file again from where the first attempt started.
+        rewind_image(image, start) if attempted
+        attempted = true
+        http_client.post(url, params) do |request|
+          request.headers['X-ResizingToken'] = config.generate_auth_header
+        end
+      end
+    end
+
+    def rewind_image(image, start)
+      if start
+        image.pos = start
+      else
+        image.rewind
+      end
+    end
 
     def build_get_url(image_id)
       "#{config.image_host}/projects/#{config.project_id}/upload/images/#{image_id}"

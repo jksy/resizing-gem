@@ -54,8 +54,9 @@ when given, and referring to `Configuration#video_host` or
 When a connection to Resizing cannot be opened (connection timeout, connection refused or a
 DNS lookup failure), the request is retried. The request has not been sent at that point, so
 every method is retried. A read timeout or a connection lost while sending is retried only for
-`#metadata` and `#delete`: `#post`, `#put` and `#confirm` may already have been processed by
-Resizing, and retrying `#post` could upload the image twice. When the retries run out, the same
+requests that are harmless to process twice: `#metadata`, `#delete`, `#confirm`, and `#post`
+with `temporary: true` (an unconfirmed duplicate is deleted when it expires). `#post` without
+`temporary` and `#put` are not retried then, as the image could be uploaded twice. When the retries run out, the same
 error as before is raised (`Faraday::ConnectionFailed`, or `Resizing::APIError` for a timeout).
 
 ```ruby

@@ -27,14 +27,14 @@ module Resizing
       end
     end
 
-    # Pass idempotent: true only for requests that are safe to send twice: a request that timed out
-    # may already have been processed by the server.
-    def handle_faraday_error(idempotent: false)
+    # Pass resendable: true only for requests that are harmless to process twice: a request that
+    # timed out may already have been processed by the server.
+    def handle_faraday_error(resendable: false)
       retries = 0
       begin
         yield
       rescue Faraday::ConnectionFailed, Faraday::TimeoutError => e
-        if retries < config.max_retries && retryable_error?(e, idempotent)
+        if retries < config.max_retries && retryable_error?(e, resendable)
           retries += 1
           wait_before_retry
           retry
@@ -51,8 +51,8 @@ module Resizing
 
     private
 
-    def retryable_error?(error, idempotent)
-      idempotent || connect_error?(error)
+    def retryable_error?(error, resendable)
+      resendable || connect_error?(error)
     end
 
     def connect_error?(error)
