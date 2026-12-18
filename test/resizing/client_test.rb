@@ -257,7 +257,8 @@ module Resizing
         define_method(verb) do |url, params = nil, &block|
           request = FakeRequest.new({})
           block&.call(request)
-          @requests << { method: verb, url: url, params: params, headers: request.headers }
+          @requests << { method: verb, url: url, params: params, headers: request.headers,
+                         image_content: read_image(params) }
           raise @errors.shift unless @errors.empty?
 
           @response
@@ -266,6 +267,15 @@ module Resizing
 
       def last_request
         @requests.last
+      end
+
+      private
+
+      # Reads the file part to its end, as sending the request does.
+      def read_image(params)
+        return nil unless params.is_a?(Hash) && params[:image]
+
+        params[:image].read
       end
     end
 
@@ -331,11 +341,42 @@ module Resizing
       assert_equal 1, fake.requests.size
     end
 
-    def test_confirm_does_not_retry_on_read_timeout
+    def test_temporary_post_retries_on_read_timeout
+      # An unconfirmed duplicate of a temporary image is deleted by Resizing when it expires.
+      client, fake = client_with_fake_http(body: '{"id":"posted"}', errors: [read_timeout_error])
+
+      result = client.post(sample_path, content_type: 'image/jpeg', temporary: true)
+
+      assert_equal({ 'id' => 'posted' }, result)
+      assert_equal 2, fake.requests.size
+      assert_equal 'true', fake.last_request[:params][:temporary]
+    end
+
+    def test_temporary_post_sends_the_whole_file_again_on_retry
       client, fake = client_with_fake_http(errors: [read_timeout_error])
 
-      assert_raises(Resizing::APIError) { client.confirm('img-1') }
-      assert_equal 1, fake.requests.size
+      client.post(sample_path, content_type: 'image/jpeg', temporary: true)
+
+      expected = File.binread(sample_path)
+      assert_equal [expected, expected], fake.requests.map { |request| request[:image_content] }
+    end
+
+    def test_temporary_post_resends_from_the_position_the_io_was_given_at
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+      io = StringIO.new('headerbody')
+      io.read(6)
+
+      client.post(io, content_type: 'image/jpeg', filename: 'a.jpg', temporary: true)
+
+      assert_equal %w[body body], fake.requests.map { |request| request[:image_content] }
+    end
+
+    def test_confirm_retries_on_read_timeout
+      # Confirming an image that is already confirmed succeeds.
+      client, fake = client_with_fake_http(body: '{"id":"img-1"}', errors: [read_timeout_error])
+
+      assert_equal({ 'id' => 'img-1' }, client.confirm('img-1'))
+      assert_equal 2, fake.requests.size
     end
 
     def test_delete_retries_on_read_timeout

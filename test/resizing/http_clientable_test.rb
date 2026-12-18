@@ -133,9 +133,9 @@ module Resizing
       ]
     end
 
-    def failing_then_succeeding(errors)
+    def failing_then_succeeding(errors, **options)
       attempts = 0
-      result = @client.handle_faraday_error(**yield) do
+      result = @client.handle_faraday_error(**options) do
         attempts += 1
         raise errors[attempts - 1] if attempts <= errors.size
 
@@ -144,16 +144,16 @@ module Resizing
       [result, attempts]
     end
 
-    def test_retries_connect_errors_even_when_not_idempotent
+    def test_retries_connect_errors_even_when_not_resendable
       connect_errors.each do |cause|
-        result, attempts = failing_then_succeeding([Faraday::ConnectionFailed.new(cause)]) { {} }
+        result, attempts = failing_then_succeeding([Faraday::ConnectionFailed.new(cause)])
 
         assert_equal :ok, result, cause.class.name
         assert_equal 2, attempts, cause.class.name
       end
     end
 
-    def test_does_not_retry_errors_after_sending_when_not_idempotent
+    def test_does_not_retry_errors_after_sending_when_not_resendable
       errors_after_sending.each do |error|
         attempts = 0
         assert_raises(Faraday::Error, Resizing::APIError) do
@@ -166,9 +166,9 @@ module Resizing
       end
     end
 
-    def test_retries_errors_after_sending_when_idempotent
+    def test_retries_errors_after_sending_when_resendable
       errors_after_sending.each do |error|
-        result, attempts = failing_then_succeeding([error]) { { idempotent: true } }
+        result, attempts = failing_then_succeeding([error], resendable: true)
 
         assert_equal :ok, result, error.inspect
         assert_equal 2, attempts, error.inspect
@@ -190,11 +190,11 @@ module Resizing
       assert_equal 1 + Configuration::DEFAULT_MAX_RETRIES, attempts
     end
 
-    def test_raises_api_error_when_timeout_persists_on_idempotent_request
+    def test_raises_api_error_when_timeout_persists_on_resendable_request
       attempts = 0
 
       assert_raises(Resizing::APIError) do
-        @client.handle_faraday_error(idempotent: true) do
+        @client.handle_faraday_error(resendable: true) do
           attempts += 1
           raise Faraday::TimeoutError, 'timeout'
         end
