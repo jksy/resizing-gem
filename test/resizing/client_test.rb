@@ -275,7 +275,8 @@ module Resizing
       def read_image(params)
         return nil unless params.is_a?(Hash) && params[:image]
 
-        params[:image].read
+        # FilePart opens a path in text mode; compare bytes, not encodings.
+        params[:image].read&.b
       end
     end
 
