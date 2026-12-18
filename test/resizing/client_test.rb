@@ -246,9 +246,11 @@ module Resizing
 
       attr_reader :requests
 
-      def initialize(status: 200, body: '{}', respond_with_nil: false)
+      # errors are raised one per request, in order, before the response is returned.
+      def initialize(status: 200, body: '{}', respond_with_nil: false, errors: [])
         @response = respond_with_nil ? nil : FakeResponse.new(status, body)
         @requests = []
+        @errors = errors.dup
       end
 
       %i[post put delete get].each do |verb|
@@ -256,6 +258,8 @@ module Resizing
           request = FakeRequest.new({})
           block&.call(request)
           @requests << { method: verb, url: url, params: params, headers: request.headers }
+          raise @errors.shift unless @errors.empty?
+
           @response
         end
       end
@@ -266,7 +270,7 @@ module Resizing
     end
 
     def client_with_fake_http(**fake_options)
-      Resizing.configure = configuration_template
+      Resizing.configure = configuration_template.merge(retry_interval: 0)
       client = Resizing::Client.new
       fake = FakeHttpClient.new(**fake_options)
       client.instance_variable_set(:@http_client, fake)
@@ -287,6 +291,72 @@ module Resizing
 
     def forbidden_body
       '{"error":"AuthenticatableSecretToken::SecretTokenError","message":"invalid token is found"}'
+    end
+
+    def open_timeout_error
+      Faraday::ConnectionFailed.new(Net::OpenTimeout.new('execution expired'))
+    end
+
+    def read_timeout_error
+      Faraday::TimeoutError.new(Net::ReadTimeout.new('Net::ReadTimeout'))
+    end
+
+    # ============================================================
+    # 接続エラー時のリトライ
+    # ============================================================
+
+    def test_post_retries_when_connection_could_not_be_opened
+      client, fake = client_with_fake_http(body: '{"id":"posted"}', errors: [open_timeout_error])
+
+      result = client.post(sample_path, content_type: 'image/jpeg')
+
+      assert_equal 2, fake.requests.size
+      assert_equal({ 'id' => 'posted' }, result)
+    end
+
+    def test_post_does_not_retry_on_read_timeout
+      # サーバーが受け付け済みの場合があり、再送すると画像が二重に登録される
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+
+      assert_raises(Resizing::APIError) { client.post(sample_path, content_type: 'image/jpeg') }
+      assert_equal 1, fake.requests.size
+    end
+
+    def test_put_does_not_retry_on_read_timeout
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+
+      capture_io do
+        assert_raises(Resizing::APIError) { client.put('img-1', sample_path, content_type: 'image/jpeg') }
+      end
+      assert_equal 1, fake.requests.size
+    end
+
+    def test_confirm_does_not_retry_on_read_timeout
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+
+      assert_raises(Resizing::APIError) { client.confirm('img-1') }
+      assert_equal 1, fake.requests.size
+    end
+
+    def test_delete_retries_on_read_timeout
+      client, fake = client_with_fake_http(body: '{"id":"img-1"}', errors: [read_timeout_error])
+
+      assert_equal({ 'id' => 'img-1' }, client.delete('img-1'))
+      assert_equal 2, fake.requests.size
+    end
+
+    def test_metadata_retries_on_read_timeout
+      client, fake = client_with_fake_http(body: '{"id":"img-1"}', errors: [read_timeout_error])
+
+      assert_equal({ 'id' => 'img-1' }, client.metadata('img-1'))
+      assert_equal 2, fake.requests.size
+    end
+
+    def test_metadata_raises_api_error_when_read_timeout_persists
+      client, fake = client_with_fake_http(errors: Array.new(3) { read_timeout_error })
+
+      assert_raises(Resizing::APIError) { client.metadata('img-1') }
+      assert_equal 3, fake.requests.size
     end
 
     def test_post_sends_multipart_image_to_upload_url_with_auth_header
