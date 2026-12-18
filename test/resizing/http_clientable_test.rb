@@ -105,13 +105,13 @@ module Resizing
     end
 
     def test_handle_faraday_error_does_not_rescue_other_faraday_errors
-      # TimeoutError 以外の Faraday エラーは、リトライし尽くしたらそのまま伝播する
+      # Faraday errors other than TimeoutError propagate as is once retries run out.
       assert_raises Faraday::ConnectionFailed do
         @client.handle_faraday_error { raise Faraday::ConnectionFailed, 'connection refused' }
       end
     end
 
-    # 接続を開く前の失敗。リクエストは送られていないので、どのメソッドでもリトライできる
+    # Failures before the connection is open: nothing has been sent, so any method can be retried.
     def connect_errors
       [
         Net::OpenTimeout.new('execution expired'),
@@ -123,7 +123,7 @@ module Resizing
       ]
     end
 
-    # 送信の途中でも起きうる失敗
+    # Failures that can also happen while the request is being sent.
     def errors_after_sending
       [
         Faraday::ConnectionFailed.new(Errno::ECONNRESET.new),

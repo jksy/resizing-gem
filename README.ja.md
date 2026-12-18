@@ -46,6 +46,22 @@ Resizing.configure = {
 
 `video_host` は動画 API の廃止にともない非推奨です。指定しても利用されず、`Configuration#video_host` や `Configuration::DEFAULT_VIDEO_HOST` を参照すると警告が出ます。将来のバージョンで削除します。
 
+### リトライ
+
+Resizing への接続を開けなかったとき(接続タイムアウト・接続拒否・名前解決の失敗)は、リクエストをリトライします。この時点ではリクエストは送られていないので、すべてのメソッドでリトライします。
+
+読み取りタイムアウトや送信中の切断は、`#metadata` と `#delete` だけリトライします。`#post`・`#put`・`#confirm` は Resizing が処理済みの場合があるためです。`#post` をリトライすると画像が二重に登録されることがあります。
+
+リトライし尽くしたときは、これまでと同じ例外が上がります(`Faraday::ConnectionFailed`、タイムアウトは `Resizing::APIError`)。
+
+```ruby
+Resizing.configure = {
+  # ...
+  max_retries: 2,       # 初回のあとにリトライする回数(既定 2。0 でリトライしない)
+  retry_interval: 0.25  # リトライ前に retry_interval〜その 2 倍の秒数だけ待つ(既定 0.25 秒)
+}
+```
+
 ## 使い方
 
 ### クライアントの基本的な使い方

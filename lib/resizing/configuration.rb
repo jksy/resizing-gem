@@ -15,7 +15,8 @@ module Resizing
   #   Resizing::Client.new(configuration)
   #++
   class Configuration
-    attr_reader :image_host, :project_id, :secret_token, :open_timeout, :response_timeout, :enable_mock
+    attr_reader :image_host, :project_id, :secret_token, :open_timeout, :response_timeout,
+                :max_retries, :retry_interval, :enable_mock
     DEFAULT_HOST = 'https://img.resizing.net'
     DEFAULT_IMAGE_HOST = 'https://img.resizing.net'
     VIDEO_HOST_FALLBACK = 'https://video.resizing.net'
@@ -28,6 +29,8 @@ module Resizing
                                     'It will be deleted in a future version.'
     DEFAULT_OPEN_TIMEOUT = 2
     DEFAULT_RESPONSE_TIMEOUT = 10
+    DEFAULT_MAX_RETRIES = 2
+    DEFAULT_RETRY_INTERVAL = 0.25
 
     TRANSFORM_OPTIONS = %i[w width h height f format c crop q quality].freeze
 
@@ -97,7 +100,7 @@ module Resizing
 
       return false unless @video_host == other.instance_variable_get(:@video_host)
 
-      %i[image_host project_id secret_token open_timeout response_timeout].all? do |name|
+      %i[image_host project_id secret_token open_timeout response_timeout max_retries retry_interval].all? do |name|
         send(name) == other.send(name)
       end
     end
@@ -132,9 +135,15 @@ module Resizing
       @video_host = deprecated_video_host(attr[:video_host])
       @project_id = attr[:project_id].dup.freeze
       @secret_token = attr[:secret_token].dup.freeze
+      @enable_mock = attr[:enable_mock] || false
+      initialize_http_settings attr
+    end
+
+    def initialize_http_settings(attr)
       @open_timeout = attr[:open_timeout] || DEFAULT_OPEN_TIMEOUT
       @response_timeout = attr[:response_timeout] || DEFAULT_RESPONSE_TIMEOUT
-      @enable_mock = attr[:enable_mock] || false
+      @max_retries = attr[:max_retries] || DEFAULT_MAX_RETRIES
+      @retry_interval = attr[:retry_interval] || DEFAULT_RETRY_INTERVAL
     end
   end
 end

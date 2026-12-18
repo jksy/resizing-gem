@@ -315,7 +315,7 @@ module Resizing
     end
 
     def test_post_does_not_retry_on_read_timeout
-      # サーバーが受け付け済みの場合があり、再送すると画像が二重に登録される
+      # The server may have accepted the upload already; resending would register the image twice.
       client, fake = client_with_fake_http(errors: [read_timeout_error])
 
       assert_raises(Resizing::APIError) { client.post(sample_path, content_type: 'image/jpeg') }

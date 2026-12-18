@@ -107,7 +107,7 @@ module Resizing
     def delete(image_id)
       url = build_delete_url(image_id)
 
-      response = handle_faraday_error do
+      response = handle_faraday_error(idempotent: true) do
         http_client.delete(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end
@@ -119,7 +119,7 @@ module Resizing
     def metadata(image_id, options = {})
       url = build_metadata_url(image_id)
 
-      response = handle_faraday_error do
+      response = handle_faraday_error(idempotent: true) do
         http_client.get(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end

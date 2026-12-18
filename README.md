@@ -49,6 +49,23 @@ Resizing.configure = {
 when given, and referring to `Configuration#video_host` or
 `Configuration::DEFAULT_VIDEO_HOST` emits a warning. It will be removed in a future version.
 
+### Retries
+
+When a connection to Resizing cannot be opened (connection timeout, connection refused or a
+DNS lookup failure), the request is retried. The request has not been sent at that point, so
+every method is retried. A read timeout or a connection lost while sending is retried only for
+`#metadata` and `#delete`: `#post`, `#put` and `#confirm` may already have been processed by
+Resizing, and retrying `#post` could upload the image twice. When the retries run out, the same
+error as before is raised (`Faraday::ConnectionFailed`, or `Resizing::APIError` for a timeout).
+
+```ruby
+Resizing.configure = {
+  # ...
+  max_retries: 2,       # retries after the first attempt (default: 2, 0 disables retries)
+  retry_interval: 0.25  # waits between retry_interval and twice of it before each retry (default: 0.25 seconds)
+}
+```
+
 ## Usage
 
 ### Basic Client Usage
