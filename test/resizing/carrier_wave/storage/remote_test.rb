@@ -98,14 +98,14 @@ module Resizing
           assert_equal IDENTIFIER, @uploader.model.read_attribute(:resizing_picture)
         end
 
-        def test_store_uploads_without_temporary_option
+        def test_store_uploads_a_permanent_image
           posted = capture_post_options do
             VCR.use_cassette('carrier_wave_test/save', record: :none) do
               @storage.store!(::File.open('test/data/images/sample1.jpg', 'r'))
             end
           end
 
-          refute posted.first.key?(:temporary)
+          assert_equal false, posted.first[:temporary]
         end
 
         def test_store_confirms_cached_file_instead_of_uploading_it
