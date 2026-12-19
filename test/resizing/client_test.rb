@@ -520,7 +520,7 @@ module Resizing
         _, first = capture_io { client.post(sample_path, content_type: 'image/jpeg') }
         _, second = capture_io { client.post(sample_path, content_type: 'image/jpeg') }
 
-        assert_includes first, 'temporary: true in 2.0.0'
+        assert_includes first, 'temporary: true in 3.0.0'
         assert_empty second
       end
     end
