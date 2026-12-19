@@ -366,6 +366,14 @@ module Resizing
           Resizing::CarrierWave::Storage::File.new(model.resizing_picture)
         end
 
+        def test_store_posts_a_permanent_image_without_temporary_option
+          file = new_storage_file
+
+          captured = capture_post { file.store(::File.open('test/data/images/sample1.jpg', 'r')) }
+
+          assert_equal false, captured[:options][:temporary]
+        end
+
         def test_store_posts_uploaded_file_with_its_content_type_and_original_filename
           file = new_storage_file
           uploaded_file = ActionDispatch::Http::UploadedFile.new(

@@ -506,6 +506,38 @@ module Resizing
       assert_equal %i[image], fake.last_request[:params].keys
     end
 
+    def with_implicit_temporary_warning_reset
+      Resizing::Client.implicit_temporary_warned = false
+      yield
+    ensure
+      Resizing::Client.implicit_temporary_warned = true
+    end
+
+    def test_post_warns_once_when_temporary_is_not_given
+      client, = client_with_fake_http(body: '{"id":"posted"}')
+
+      with_implicit_temporary_warning_reset do
+        _, first = capture_io { client.post(sample_path, content_type: 'image/jpeg') }
+        _, second = capture_io { client.post(sample_path, content_type: 'image/jpeg') }
+
+        assert_includes first, 'temporary: true in 2.0.0'
+        assert_empty second
+      end
+    end
+
+    def test_post_does_not_warn_when_temporary_is_given
+      client, = client_with_fake_http(body: '{"id":"posted"}')
+
+      with_implicit_temporary_warning_reset do
+        _, err = capture_io do
+          client.post(sample_path, content_type: 'image/jpeg', temporary: true)
+          client.post(sample_path, content_type: 'image/jpeg', temporary: false)
+        end
+
+        assert_empty err
+      end
+    end
+
     def test_post_sends_temporary_param
       client, fake = client_with_fake_http
 
