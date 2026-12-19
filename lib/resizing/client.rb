@@ -51,6 +51,8 @@ module Resizing
     #              Resizing at its expires_at unless it is confirmed with #confirm.
     # [:expires_in] seconds until a temporary image expires (Integer or
     #               ActiveSupport::Duration). Resizing applies its default when omitted.
+    # [:idempotency_key] key that makes Resizing register the image only once for the same key
+    #                    (at most 255 characters). A random key is generated for each call when omitted.
     def post(filename_or_io, options = {})
       ensure_content_type(options)
       ensure_filename_or_io(filename_or_io)
@@ -59,8 +61,7 @@ module Resizing
       url = build_post_url
       params = build_post_params(filename_or_io, options, filename)
 
-      # An unconfirmed duplicate of a temporary image is deleted by Resizing when it expires.
-      response = upload(url, params, resendable: options[:temporary] ? true : false)
+      response = upload(url, params, options[:idempotency_key] || SecureRandom.uuid)
 
       handle_create_response(response)
     end
@@ -127,16 +128,19 @@ module Resizing
 
     private
 
-    def upload(url, params, resendable:)
+    # The same Idempotency-Key on every attempt lets Resizing return the image registered by an
+    # attempt that timed out instead of registering it again.
+    def upload(url, params, idempotency_key)
       image = params[:image]
       start = image.pos if image.respond_to?(:pos)
       attempted = false
-      handle_faraday_error(resendable: resendable) do
-        # A retry after a timeout must send the file again from where the first attempt started.
+      handle_faraday_error(resendable: true, retry_on_conflict: true) do
+        # A retry must send the file again from where the first attempt started.
         rewind_image(image, start) if attempted
         attempted = true
         http_client.post(url, params) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
+          request.headers['Idempotency-Key'] = idempotency_key
         end
       end
     end

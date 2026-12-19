@@ -17,6 +17,11 @@ module Resizing
       SocketError
     ].freeze
 
+    # A 409 means the first upload sent with the same Idempotency-Key is still running, which can
+    # take as long as the response timeout, so it is waited for longer than other errors.
+    CONFLICT_RETRIES = 10
+    CONFLICT_WAIT_FACTOR = 4
+
     def http_client
       @http_client ||= Faraday.new(headers: { 'User-Agent' => USER_AGENT }) do |builder|
         builder.options[:open_timeout] = config.open_timeout
@@ -29,19 +34,20 @@ module Resizing
 
     # Pass resendable: true only for requests that are harmless to process twice: a request that
     # timed out may already have been processed by the server.
-    def handle_faraday_error(resendable: false)
+    def handle_faraday_error(resendable: false, retry_on_conflict: false)
       retries = 0
-      begin
-        yield
-      rescue Faraday::ConnectionFailed, Faraday::TimeoutError => e
-        if retries < config.max_retries && retryable_error?(e, resendable)
-          retries += 1
-          wait_before_retry
-          retry
-        end
-        raise unless e.is_a?(Faraday::TimeoutError)
+      conflicts = 0
+      loop do
+        response = yield
+        return response unless retry_on_conflict && conflict_retryable?(response, conflicts)
 
-        handle_timeout_error e
+        conflicts += 1
+        wait_before_retry(CONFLICT_WAIT_FACTOR)
+      rescue Faraday::ConnectionFailed, Faraday::TimeoutError => e
+        raise_faraday_error(e) unless retries < config.max_retries && retryable_error?(e, resendable)
+
+        retries += 1
+        wait_before_retry
       end
     end
 
@@ -50,6 +56,17 @@ module Resizing
     end
 
     private
+
+    def raise_faraday_error(error)
+      raise error unless error.is_a?(Faraday::TimeoutError)
+
+      handle_timeout_error error
+    end
+
+    def conflict_retryable?(response, conflicts)
+      config.max_retries.positive? && conflicts < CONFLICT_RETRIES &&
+        response&.status == Resizing::Constants::HTTP_STATUS_CONFLICT
+    end
 
     def retryable_error?(error, resendable)
       resendable || connect_error?(error)
@@ -63,8 +80,8 @@ module Resizing
     end
 
     # Jitter keeps clients that failed at the same moment from reconnecting all at once.
-    def wait_before_retry
-      sleep(config.retry_interval * (1 + rand))
+    def wait_before_retry(factor = 1)
+      sleep(config.retry_interval * factor * (1 + rand))
     end
   end
 end

@@ -50,11 +50,13 @@ Resizing.configure = {
 
 Resizing への接続を開けなかったとき(接続タイムアウト・接続拒否・名前解決の失敗)は、リクエストをリトライします。この時点ではリクエストは送られていないので、すべてのメソッドでリトライします。
 
-読み取りタイムアウトや送信中の切断は、二重に処理されても問題ないリクエストだけリトライします。対象は `#metadata`・`#delete`・`#confirm`・`temporary: true` の `#post` です。一時画像は二重に登録されても、確定しなかった側が有効期限で削除されます。
+読み取りタイムアウトや送信中の切断は、`#post`・`#confirm`・`#delete`・`#metadata` でリトライします。
 
-`temporary` を指定しない `#post` と `#put` は、この場合リトライしません。画像が二重に登録されることがあるためです。
+- `#post` は、どの試行でも同じ `Idempotency-Key` ヘッダを送ります。`temporary` の指定にかかわらず、Resizing は画像を 1 回だけ登録します。
+- 前の試行がまだアップロード中のときは、Resizing が 409 を返します。`#post` はその完了を少し長めに待ちます(最大 10 回)。
+- `#put` はこの場合リトライしません。画像が二重に更新されることがあるためです。
 
-リトライし尽くしたときは、これまでと同じ例外が上がります(`Faraday::ConnectionFailed`、タイムアウトは `Resizing::APIError`)。
+リトライし尽くしたときは、これまでと同じ例外が上がります(`Faraday::ConnectionFailed`。タイムアウトと 409 は `Resizing::APIError`)。
 
 ```ruby
 Resizing.configure = {
@@ -62,6 +64,12 @@ Resizing.configure = {
   max_retries: 2,       # 初回のあとにリトライする回数(既定 2。0 でリトライしない)
   retry_interval: 0.25  # リトライ前に retry_interval〜その 2 倍の秒数だけ待つ(既定 0.25 秒)
 }
+```
+
+`#post` は既定で呼び出しごとに新しいキーを作ります。アプリが同じアップロードのために `#post` を呼び直す場合(ジョブのリトライなど)は、255 文字以内のキーを渡すと 1 回だけ登録されます。
+
+```ruby
+client.post(file, content_type: 'image/jpeg', idempotency_key: "photo-#{photo.id}")
 ```
 
 ## 使い方
