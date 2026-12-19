@@ -80,9 +80,10 @@ client.post(file, content_type: 'image/jpeg', idempotency_key: "photo-#{photo.id
 # クライアントを初期化する
 client = Resizing::Client.new
 
-# 画像を Resizing にアップロードする
+# 画像を一時画像として Resizing にアップロードし、確定する
 file = File.open('sample.jpg', 'r')
-response = client.post(file)
+response = client.post(file, content_type: 'image/jpeg', temporary: true)
+client.confirm(response['id'])
 # => {
 #      "id"=>"a4ed2bf0-a4cf-44fa-9c82-b53e581cb469",
 #      "project_id"=>"098a2a0d-0000-0000-0000-000000000000",
@@ -112,6 +113,8 @@ response['expires_at'] # => "2020-05-15T16:33:10.711Z"
 # 画像を残す
 client.confirm(response['id'])
 ```
+
+一時画像としてアップロードし、使うことが決まったら（画像を参照するレコードを保存した後など）確定する手順をおすすめします。使われなかった画像が残りません。`temporary` を指定しない `#post` は確定なしで残る画像をアップロードし、2.0.0 で既定が `temporary: true` に変わる旨の警告を出します（[アップグレード](#アップグレード)を参照）。
 
 一時画像も、期限までは通常の画像と同じように取得・変換できます。確定済みの画像を確定しても何も変わらずに成功します。期限切れや削除済みの画像を確定しようとすると `Resizing::APIError` が発生します。
 
@@ -300,6 +303,21 @@ user.image.url(:large, :blur) # => ".../<public_id>/c_fill,w_1000,h_866/<blur �
 - `default_url` は、要求されたバージョンの uploader に対して `url` の引数付きで呼ばれます。`version_name` でどのバージョンが要求されたかがわかります。
 - `process` の `if:` / `unless:` の条件に従うようになりました。以前は条件を無視して常に変換を付けていたので、条件が false になるレコードでは URL から変換が外れます。また、条件の中で例外が起きると、`url` や `to_json` も失敗します。
 - 公開メソッド `build_url` を削除しました。
+
+#### `temporary` を指定しない `#post` は非推奨になりました
+
+`temporary` を指定しない `#post` は、プロセスごとに 1 回警告を出します。2.0.0 で既定が `temporary: true` に変わり、`temporary` を指定せずにアップロードした画像は、確定しなければ期限（`expires_at`）で削除されるようになります。`temporary` を明示してください。
+
+```ruby
+# おすすめ: 一時画像としてアップロードし、使うことが決まったら確定する
+response = client.post(file, content_type: 'image/jpeg', temporary: true)
+client.confirm(response['id'])
+
+# 今までどおりにする場合: 確定しなくても画像が残る
+client.post(file, content_type: 'image/jpeg', temporary: false)
+```
+
+CarrierWave 連携は `temporary` を指定済みなので、変更は要りません。
 
 ## 開発
 

@@ -162,7 +162,7 @@ module Resizing
                       new_file
                     end
 
-          post_options = { content_type: @content_type, filename: original_filename }
+          post_options = { content_type: @content_type, filename: original_filename, temporary: false }
           post_options.merge!(temporary: true, expires_in: options[:expires_in]) if options[:temporary]
           @response = Resizing.post(content, post_options)
           @public_id = Resizing::PublicId.new(@response['public_id'])

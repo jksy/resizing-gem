@@ -32,6 +32,14 @@ module Resizing
     DEPRECATED_PUT_MESSAGE = '[resizing] Resizing::Client#put is deprecated: ' \
                              'the image update API is deprecated on Resizing. ' \
                              'Upload a new image with #post instead. It will be deleted in a future version.'
+    IMPLICIT_TEMPORARY_MESSAGE = '[resizing] Resizing::Client#post without :temporary is deprecated: ' \
+                                 'the default changes to temporary: true in 2.0.0. ' \
+                                 'Pass temporary: true and keep the image with #confirm, ' \
+                                 'or pass temporary: false to keep the current behavior.'
+
+    class << self
+      attr_accessor :implicit_temporary_warned
+    end
 
     def initialize(*attrs)
       initialize_config(*attrs)
@@ -54,6 +62,7 @@ module Resizing
     # [:idempotency_key] key that makes Resizing register the image only once for the same key
     #                    (at most 255 characters). A random key is generated for each call when omitted.
     def post(filename_or_io, options = {})
+      warn_implicit_temporary unless options.key?(:temporary)
       ensure_content_type(options)
       ensure_filename_or_io(filename_or_io)
       filename = gather_filename filename_or_io, options
@@ -127,6 +136,14 @@ module Resizing
     end
 
     private
+
+    # Once per process, so that an application uploading many images is not flooded with it.
+    def warn_implicit_temporary
+      return if Client.implicit_temporary_warned
+
+      Client.implicit_temporary_warned = true
+      warn IMPLICIT_TEMPORARY_MESSAGE
+    end
 
     # The same Idempotency-Key on every attempt lets Resizing return the image registered by an
     # attempt that timed out instead of registering it again.
