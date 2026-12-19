@@ -7,11 +7,17 @@ module Resizing
     class TestClient
       include HttpClientable
 
+      def initialize(**options)
+        @options = options
+      end
+
       def config
         @config ||= Configuration.new(
           image_host: 'https://image.example.com',
           project_id: 'test_project',
-          secret_token: 'test_token'
+          secret_token: 'test_token',
+          retry_interval: 0,
+          **@options
         )
       end
     end
@@ -99,10 +105,163 @@ module Resizing
     end
 
     def test_handle_faraday_error_does_not_rescue_other_faraday_errors
-      # TimeoutError 以外の Faraday エラーはそのまま伝播する (現状の仕様)
+      # Faraday errors other than TimeoutError propagate as is once retries run out.
       assert_raises Faraday::ConnectionFailed do
         @client.handle_faraday_error { raise Faraday::ConnectionFailed, 'connection refused' }
       end
+    end
+
+    # Failures before the connection is open: nothing has been sent, so any method can be retried.
+    def connect_errors
+      [
+        Net::OpenTimeout.new('execution expired'),
+        Errno::ECONNREFUSED.new,
+        Errno::EHOSTUNREACH.new,
+        Errno::ENETUNREACH.new,
+        Errno::EADDRNOTAVAIL.new,
+        SocketError.new('getaddrinfo: Name or service not known')
+      ]
+    end
+
+    # Failures that can also happen while the request is being sent.
+    def errors_after_sending
+      [
+        Faraday::ConnectionFailed.new(Errno::ECONNRESET.new),
+        Faraday::ConnectionFailed.new(Errno::EPIPE.new),
+        Faraday::ConnectionFailed.new(Net::HTTPBadResponse.new('wrong status line')),
+        Faraday::TimeoutError.new(Net::ReadTimeout.new('Net::ReadTimeout'))
+      ]
+    end
+
+    def failing_then_succeeding(errors, **options)
+      attempts = 0
+      result = @client.handle_faraday_error(**options) do
+        attempts += 1
+        raise errors[attempts - 1] if attempts <= errors.size
+
+        :ok
+      end
+      [result, attempts]
+    end
+
+    def test_retries_connect_errors_even_when_not_resendable
+      connect_errors.each do |cause|
+        result, attempts = failing_then_succeeding([Faraday::ConnectionFailed.new(cause)])
+
+        assert_equal :ok, result, cause.class.name
+        assert_equal 2, attempts, cause.class.name
+      end
+    end
+
+    def test_does_not_retry_errors_after_sending_when_not_resendable
+      errors_after_sending.each do |error|
+        attempts = 0
+        assert_raises(Faraday::Error, Resizing::APIError) do
+          @client.handle_faraday_error do
+            attempts += 1
+            raise error
+          end
+        end
+        assert_equal 1, attempts, error.inspect
+      end
+    end
+
+    def test_retries_errors_after_sending_when_resendable
+      errors_after_sending.each do |error|
+        result, attempts = failing_then_succeeding([error], resendable: true)
+
+        assert_equal :ok, result, error.inspect
+        assert_equal 2, attempts, error.inspect
+      end
+    end
+
+    def test_gives_up_after_max_retries_and_raises_the_last_error
+      error = Faraday::ConnectionFailed.new(Errno::ECONNREFUSED.new)
+      attempts = 0
+
+      raised = assert_raises(Faraday::ConnectionFailed) do
+        @client.handle_faraday_error do
+          attempts += 1
+          raise error
+        end
+      end
+
+      assert_same error, raised
+      assert_equal 1 + Configuration::DEFAULT_MAX_RETRIES, attempts
+    end
+
+    def test_raises_api_error_when_timeout_persists_on_resendable_request
+      attempts = 0
+
+      assert_raises(Resizing::APIError) do
+        @client.handle_faraday_error(resendable: true) do
+          attempts += 1
+          raise Faraday::TimeoutError, 'timeout'
+        end
+      end
+      assert_equal 1 + Configuration::DEFAULT_MAX_RETRIES, attempts
+    end
+
+    def test_max_retries_can_be_configured
+      client = TestClient.new(max_retries: 4)
+      attempts = 0
+
+      assert_raises(Faraday::ConnectionFailed) do
+        client.handle_faraday_error do
+          attempts += 1
+          raise Faraday::ConnectionFailed, Errno::ECONNREFUSED.new
+        end
+      end
+      assert_equal 5, attempts
+    end
+
+    def test_no_retry_when_max_retries_is_zero
+      client = TestClient.new(max_retries: 0)
+      attempts = 0
+
+      assert_raises(Faraday::ConnectionFailed) do
+        client.handle_faraday_error do
+          attempts += 1
+          raise Faraday::ConnectionFailed, Errno::ECONNREFUSED.new
+        end
+      end
+      assert_equal 1, attempts
+    end
+
+    def test_waits_between_retry_interval_and_twice_of_it_before_each_retry
+      client = TestClient.new(retry_interval: 0.25)
+      waits = []
+      attempts = 0
+
+      client.stub(:sleep, ->(seconds) { waits << seconds }) do
+        assert_raises(Faraday::ConnectionFailed) do
+          client.handle_faraday_error do
+            attempts += 1
+            raise Faraday::ConnectionFailed, Errno::ECONNREFUSED.new
+          end
+        end
+      end
+
+      assert_equal Configuration::DEFAULT_MAX_RETRIES, waits.size
+      waits.each { |seconds| assert_includes 0.25..0.5, seconds }
+    end
+
+    def test_retry_with_net_http_adapter_after_connection_refused
+      server = TCPServer.new('127.0.0.1', 0)
+      port = server.addr[1]
+      server.close
+      attempts = 0
+      client = TestClient.new(image_host: "http://127.0.0.1:#{port}")
+
+      VCR.turned_off(ignore_cassettes: true) do
+        assert_raises(Faraday::ConnectionFailed) do
+          client.handle_faraday_error do
+            attempts += 1
+            client.http_client.get("#{client.config.image_host}/")
+          end
+        end
+      end
+      assert_equal 1 + Configuration::DEFAULT_MAX_RETRIES, attempts
     end
 
     def test_handle_faraday_error_does_not_rescue_non_faraday_errors

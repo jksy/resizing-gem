@@ -51,6 +51,8 @@ module Resizing
     #              Resizing at its expires_at unless it is confirmed with #confirm.
     # [:expires_in] seconds until a temporary image expires (Integer or
     #               ActiveSupport::Duration). Resizing applies its default when omitted.
+    # [:idempotency_key] key that makes Resizing register the image only once for the same key
+    #                    (at most 255 characters). A random key is generated for each call when omitted.
     def post(filename_or_io, options = {})
       ensure_content_type(options)
       ensure_filename_or_io(filename_or_io)
@@ -59,11 +61,7 @@ module Resizing
       url = build_post_url
       params = build_post_params(filename_or_io, options, filename)
 
-      response = handle_faraday_error do
-        http_client.post(url, params) do |request|
-          request.headers['X-ResizingToken'] = config.generate_auth_header
-        end
-      end
+      response = upload(url, params, options[:idempotency_key] || SecureRandom.uuid)
 
       handle_create_response(response)
     end
@@ -95,7 +93,7 @@ module Resizing
     def confirm(image_id)
       url = build_confirm_url(image_id)
 
-      response = handle_faraday_error do
+      response = handle_faraday_error(resendable: true) do
         http_client.put(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end
@@ -107,7 +105,7 @@ module Resizing
     def delete(image_id)
       url = build_delete_url(image_id)
 
-      response = handle_faraday_error do
+      response = handle_faraday_error(resendable: true) do
         http_client.delete(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end
@@ -119,7 +117,7 @@ module Resizing
     def metadata(image_id, options = {})
       url = build_metadata_url(image_id)
 
-      response = handle_faraday_error do
+      response = handle_faraday_error(resendable: true) do
         http_client.get(url) do |request|
           request.headers['X-ResizingToken'] = config.generate_auth_header
         end
@@ -129,6 +127,31 @@ module Resizing
     end
 
     private
+
+    # The same Idempotency-Key on every attempt lets Resizing return the image registered by an
+    # attempt that timed out instead of registering it again.
+    def upload(url, params, idempotency_key)
+      image = params[:image]
+      start = image.pos if image.respond_to?(:pos)
+      attempted = false
+      handle_faraday_error(resendable: true, retry_on_conflict: true) do
+        # A retry must send the file again from where the first attempt started.
+        rewind_image(image, start) if attempted
+        attempted = true
+        http_client.post(url, params) do |request|
+          request.headers['X-ResizingToken'] = config.generate_auth_header
+          request.headers['Idempotency-Key'] = idempotency_key
+        end
+      end
+    end
+
+    def rewind_image(image, start)
+      if start
+        image.pos = start
+      else
+        image.rewind
+      end
+    end
 
     def build_get_url(image_id)
       "#{config.image_host}/projects/#{config.project_id}/upload/images/#{image_id}"

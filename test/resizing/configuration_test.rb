@@ -152,6 +152,26 @@ module Resizing
       assert_equal(config.open_timeout, Resizing::Configuration::DEFAULT_OPEN_TIMEOUT)
     end
 
+    def test_that_it_has_default_retry_settings
+      config = Resizing::Configuration.new @template
+
+      assert_equal Resizing::Configuration::DEFAULT_MAX_RETRIES, config.max_retries
+      assert_equal Resizing::Configuration::DEFAULT_RETRY_INTERVAL, config.retry_interval
+    end
+
+    def test_that_it_has_given_retry_settings
+      config = Resizing::Configuration.new @template.merge(max_retries: 5, retry_interval: 1.5)
+
+      assert_equal 5, config.max_retries
+      assert_equal 1.5, config.retry_interval
+    end
+
+    def test_that_retries_can_be_disabled
+      config = Resizing::Configuration.new @template.merge(max_retries: 0)
+
+      assert_equal 0, config.max_retries
+    end
+
     def test_that_it_has_same_open_timeout
       template = @template.dup
       config = Resizing::Configuration.new template
@@ -455,7 +475,9 @@ module Resizing
       {
         secret_token: 'different-token',
         open_timeout: 99,
-        response_timeout: 99
+        response_timeout: 99,
+        max_retries: 99,
+        retry_interval: 99
       }.each do |key, value|
         other = Resizing::Configuration.new @template.merge(key => value)
         refute_equal base, other, "#{key} should be compared by =="

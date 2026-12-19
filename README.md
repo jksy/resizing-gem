@@ -49,6 +49,37 @@ Resizing.configure = {
 when given, and referring to `Configuration#video_host` or
 `Configuration::DEFAULT_VIDEO_HOST` emits a warning. It will be removed in a future version.
 
+### Retries
+
+When a connection to Resizing cannot be opened (connection timeout, connection refused or a
+DNS lookup failure), the request is retried. The request has not been sent at that point, so
+every method is retried.
+
+A read timeout or a connection lost while sending is retried for `#post`, `#confirm`, `#delete`
+and `#metadata`. `#post` sends the same `Idempotency-Key` header on every attempt, so Resizing
+registers the image only once, whether `temporary` is set or not. When an attempt arrives while
+the earlier one is still uploading, Resizing answers 409 and `#post` waits for it a little longer
+(up to 10 times). `#put` is not retried then, as the image could be updated twice.
+
+When the retries run out, the same error as before is raised (`Faraday::ConnectionFailed`, or
+`Resizing::APIError` for a timeout or a 409).
+
+```ruby
+Resizing.configure = {
+  # ...
+  max_retries: 2,       # retries after the first attempt (default: 2, 0 disables retries)
+  retry_interval: 0.25  # waits between retry_interval and twice of it before each retry (default: 0.25 seconds)
+}
+```
+
+By default `#post` makes a new key for each call. To have Resizing register an image only once
+when your application calls `#post` again for the same upload (a retried job, for example), pass
+your own key of up to 255 characters:
+
+```ruby
+client.post(file, content_type: 'image/jpeg', idempotency_key: "photo-#{photo.id}")
+```
+
 ## Usage
 
 ### Basic Client Usage

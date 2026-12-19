@@ -246,16 +246,24 @@ module Resizing
 
       attr_reader :requests
 
-      def initialize(status: 200, body: '{}', respond_with_nil: false)
+      # errors are raised one per request, in order, before the response is returned.
+      # statuses are returned one per request, in order, before falling back to status.
+      def initialize(status: 200, body: '{}', respond_with_nil: false, errors: [], statuses: [])
         @response = respond_with_nil ? nil : FakeResponse.new(status, body)
         @requests = []
+        @errors = errors.dup
+        @statuses = statuses.dup
       end
 
       %i[post put delete get].each do |verb|
         define_method(verb) do |url, params = nil, &block|
           request = FakeRequest.new({})
           block&.call(request)
-          @requests << { method: verb, url: url, params: params, headers: request.headers }
+          @requests << { method: verb, url: url, params: params, headers: request.headers,
+                         image_content: read_image(params) }
+          raise @errors.shift unless @errors.empty?
+          return FakeResponse.new(@statuses.shift, @response.body) unless @statuses.empty?
+
           @response
         end
       end
@@ -263,10 +271,20 @@ module Resizing
       def last_request
         @requests.last
       end
+
+      private
+
+      # Reads the file part to its end, as sending the request does.
+      def read_image(params)
+        return nil unless params.is_a?(Hash) && params[:image]
+
+        # FilePart opens a path in text mode; compare bytes, not encodings.
+        params[:image].read&.b
+      end
     end
 
-    def client_with_fake_http(**fake_options)
-      Resizing.configure = configuration_template
+    def client_with_fake_http(config: {}, **fake_options)
+      Resizing.configure = configuration_template.merge(retry_interval: 0).merge(config)
       client = Resizing::Client.new
       fake = FakeHttpClient.new(**fake_options)
       client.instance_variable_set(:@http_client, fake)
@@ -287,6 +305,177 @@ module Resizing
 
     def forbidden_body
       '{"error":"AuthenticatableSecretToken::SecretTokenError","message":"invalid token is found"}'
+    end
+
+    def open_timeout_error
+      Faraday::ConnectionFailed.new(Net::OpenTimeout.new('execution expired'))
+    end
+
+    def read_timeout_error
+      Faraday::TimeoutError.new(Net::ReadTimeout.new('Net::ReadTimeout'))
+    end
+
+    # ============================================================
+    # 接続エラー時のリトライ
+    # ============================================================
+
+    def test_post_retries_when_connection_could_not_be_opened
+      client, fake = client_with_fake_http(body: '{"id":"posted"}', errors: [open_timeout_error])
+
+      result = client.post(sample_path, content_type: 'image/jpeg')
+
+      assert_equal 2, fake.requests.size
+      assert_equal({ 'id' => 'posted' }, result)
+    end
+
+    def in_progress_body
+      '{"error":"Upload::IdempotencyKey::InProgressError","message":"still in progress"}'
+    end
+
+    def idempotency_keys(fake)
+      fake.requests.map { |request| request[:headers]['Idempotency-Key'] }
+    end
+
+    def test_post_sends_an_idempotency_key
+      client, fake = client_with_fake_http(body: '{"id":"posted"}')
+
+      client.post(sample_path, content_type: 'image/jpeg')
+
+      assert_match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/, fake.last_request[:headers]['Idempotency-Key'])
+    end
+
+    def test_post_uses_a_new_idempotency_key_for_each_call
+      client, fake = client_with_fake_http(body: '{"id":"posted"}')
+
+      2.times { client.post(sample_path, content_type: 'image/jpeg') }
+
+      assert_equal 2, idempotency_keys(fake).uniq.size
+    end
+
+    def test_post_sends_the_given_idempotency_key
+      client, fake = client_with_fake_http(body: '{"id":"posted"}')
+
+      client.post(sample_path, content_type: 'image/jpeg', idempotency_key: 'order-1-photo')
+
+      assert_equal 'order-1-photo', fake.last_request[:headers]['Idempotency-Key']
+    end
+
+    def test_post_retries_on_read_timeout_with_the_same_idempotency_key
+      client, fake = client_with_fake_http(body: '{"id":"posted"}', errors: [read_timeout_error])
+
+      result = client.post(sample_path, content_type: 'image/jpeg')
+
+      assert_equal({ 'id' => 'posted' }, result)
+      assert_equal 2, fake.requests.size
+      assert_equal 1, idempotency_keys(fake).uniq.size
+    end
+
+    def test_post_retries_while_the_first_request_is_still_in_progress
+      client, fake = client_with_fake_http(body: '{"id":"posted"}', errors: [read_timeout_error],
+                                           statuses: [409, 409])
+
+      result = client.post(sample_path, content_type: 'image/jpeg')
+
+      assert_equal({ 'id' => 'posted' }, result)
+      assert_equal 4, fake.requests.size
+      assert_equal 1, idempotency_keys(fake).uniq.size
+    end
+
+    def test_post_raises_api_error_when_the_upload_stays_in_progress
+      client, fake = client_with_fake_http(status: 409, body: in_progress_body)
+
+      assert_raises(Resizing::APIError) { client.post(sample_path, content_type: 'image/jpeg') }
+      assert_equal 1 + Resizing::HttpClientable::CONFLICT_RETRIES, fake.requests.size
+    end
+
+    def test_post_does_not_retry_in_progress_when_retries_are_disabled
+      client, fake = client_with_fake_http(config: { max_retries: 0 }, status: 409, body: in_progress_body)
+
+      assert_raises(Resizing::APIError) { client.post(sample_path, content_type: 'image/jpeg') }
+      assert_equal 1, fake.requests.size
+    end
+
+    def test_put_does_not_retry_on_read_timeout
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+
+      capture_io do
+        assert_raises(Resizing::APIError) { client.put('img-1', sample_path, content_type: 'image/jpeg') }
+      end
+      assert_equal 1, fake.requests.size
+    end
+
+    def test_post_sends_the_whole_file_again_on_retry
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+
+      client.post(sample_path, content_type: 'image/jpeg')
+
+      expected = File.binread(sample_path)
+      sent = fake.requests.map { |request| request[:image_content] }
+      assert_equal [expected, expected], sent
+    end
+
+    def test_post_resends_from_the_position_the_io_was_given_at
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+      io = StringIO.new('headerbody')
+      io.read(6)
+
+      client.post(io, content_type: 'image/jpeg', filename: 'a.jpg')
+
+      sent = fake.requests.map { |request| request[:image_content] }
+      assert_equal %w[body body], sent
+    end
+
+    # An IO-like object needs only read and rewind to be uploaded.
+    class RewindableReader
+      def initialize(content)
+        @io = StringIO.new(content)
+      end
+
+      def read(*args)
+        @io.read(*args)
+      end
+
+      def rewind
+        @io.rewind
+      end
+    end
+
+    def test_post_rewinds_io_without_pos_on_retry
+      client, fake = client_with_fake_http(errors: [read_timeout_error])
+
+      client.post(RewindableReader.new('body'), content_type: 'image/jpeg', filename: 'a.jpg')
+
+      sent = fake.requests.map { |request| request[:image_content] }
+      assert_equal %w[body body], sent
+    end
+
+    def test_confirm_retries_on_read_timeout
+      # Confirming an image that is already confirmed succeeds.
+      client, fake = client_with_fake_http(body: '{"id":"img-1"}', errors: [read_timeout_error])
+
+      assert_equal({ 'id' => 'img-1' }, client.confirm('img-1'))
+      assert_equal 2, fake.requests.size
+    end
+
+    def test_delete_retries_on_read_timeout
+      client, fake = client_with_fake_http(body: '{"id":"img-1"}', errors: [read_timeout_error])
+
+      assert_equal({ 'id' => 'img-1' }, client.delete('img-1'))
+      assert_equal 2, fake.requests.size
+    end
+
+    def test_metadata_retries_on_read_timeout
+      client, fake = client_with_fake_http(body: '{"id":"img-1"}', errors: [read_timeout_error])
+
+      assert_equal({ 'id' => 'img-1' }, client.metadata('img-1'))
+      assert_equal 2, fake.requests.size
+    end
+
+    def test_metadata_raises_api_error_when_read_timeout_persists
+      client, fake = client_with_fake_http(errors: Array.new(3) { read_timeout_error })
+
+      assert_raises(Resizing::APIError) { client.metadata('img-1') }
+      assert_equal 3, fake.requests.size
     end
 
     def test_post_sends_multipart_image_to_upload_url_with_auth_header

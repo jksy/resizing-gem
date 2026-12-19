@@ -46,6 +46,32 @@ Resizing.configure = {
 
 `video_host` は動画 API の廃止にともない非推奨です。指定しても利用されず、`Configuration#video_host` や `Configuration::DEFAULT_VIDEO_HOST` を参照すると警告が出ます。将来のバージョンで削除します。
 
+### リトライ
+
+Resizing への接続を開けなかったとき(接続タイムアウト・接続拒否・名前解決の失敗)は、リクエストをリトライします。この時点ではリクエストは送られていないので、すべてのメソッドでリトライします。
+
+読み取りタイムアウトや送信中の切断は、`#post`・`#confirm`・`#delete`・`#metadata` でリトライします。
+
+- `#post` は、どの試行でも同じ `Idempotency-Key` ヘッダを送ります。`temporary` の指定にかかわらず、Resizing は画像を 1 回だけ登録します。
+- 前の試行がまだアップロード中のときは、Resizing が 409 を返します。`#post` はその完了を少し長めに待ちます(最大 10 回)。
+- `#put` はこの場合リトライしません。画像が二重に更新されることがあるためです。
+
+リトライし尽くしたときは、これまでと同じ例外が上がります(`Faraday::ConnectionFailed`。タイムアウトと 409 は `Resizing::APIError`)。
+
+```ruby
+Resizing.configure = {
+  # ...
+  max_retries: 2,       # 初回のあとにリトライする回数(既定 2。0 でリトライしない)
+  retry_interval: 0.25  # リトライ前に retry_interval〜その 2 倍の秒数だけ待つ(既定 0.25 秒)
+}
+```
+
+`#post` は既定で呼び出しごとに新しいキーを作ります。アプリが同じアップロードのために `#post` を呼び直す場合(ジョブのリトライなど)は、255 文字以内のキーを渡すと 1 回だけ登録されます。
+
+```ruby
+client.post(file, content_type: 'image/jpeg', idempotency_key: "photo-#{photo.id}")
+```
+
 ## 使い方
 
 ### クライアントの基本的な使い方
