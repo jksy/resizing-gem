@@ -20,10 +20,13 @@ Gem::Specification.new do |spec|
   spec.metadata['source_code_uri'] = 'https://github.com/jksy/resizing-gem.'
   # spec.metadata["changelog_uri"] = "TODO: Put your gem's CHANGELOG.md URL here."
 
-  # Specify which files should be added to the gem when it is released.
-  # The `git ls-files -z` loads the files in the RubyGem that have been added into git.
+  # test/ stays because MockClient reads its responses from test/vcr/client.
+  development_only_dirs = %w[.github/ .devcontainer/ git-hooks/ bin/].freeze
+  development_only_files = %w[.gitignore .rubocop.yml AGENTS.md CLAUDE.md docker-compose.yml].freeze
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
-    `git ls-files -z`.split("\x0")
+    `git ls-files -z`.split("\x0").reject do |file|
+      file.start_with?(*development_only_dirs) || development_only_files.include?(file)
+    end
   end
   spec.require_paths = ['lib']
   spec.add_runtime_dependency 'faraday', '>= 1.0', '< 3'
