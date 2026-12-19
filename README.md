@@ -127,7 +127,7 @@ client.confirm(response['id'])
 Uploading a temporary image and confirming it once it is used (for example, after the record
 that refers to it is saved) is the recommended way to upload: an image that is never used does not
 remain. `#post` without `temporary` uploads an image that is kept without confirming it, and warns
-that the default changes to `temporary: true` in 2.0.0 (see [Upgrading](#upgrading)).
+that the default changes to `temporary: true` in 3.0.0 (see [Upgrading](#upgrading)).
 
 A temporary image can be fetched and transformed like any other image until it expires.
 Confirming an image that is already confirmed succeeds without changing it; confirming
@@ -370,7 +370,7 @@ Other changes:
 
 #### `#post` without `temporary` is deprecated
 
-`#post` without `temporary` warns once per process. In 2.0.0, the default changes to
+`#post` without `temporary` warns once per process. In 3.0.0, the default changes to
 `temporary: true`, and an image uploaded without `temporary` is deleted at its `expires_at`
 unless it is confirmed. Pass `temporary` explicitly:
 

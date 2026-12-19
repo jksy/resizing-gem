@@ -33,7 +33,7 @@ module Resizing
                              'the image update API is deprecated on Resizing. ' \
                              'Upload a new image with #post instead. It will be deleted in a future version.'
     IMPLICIT_TEMPORARY_MESSAGE = '[resizing] Resizing::Client#post without :temporary is deprecated: ' \
-                                 'the default changes to temporary: true in 2.0.0. ' \
+                                 'the default changes to temporary: true in 3.0.0. ' \
                                  'Pass temporary: true and keep the image with #confirm, ' \
                                  'or pass temporary: false to keep the current behavior.'
 
