@@ -305,7 +305,7 @@ leave the column unassigned to keep it.
 
 ## Upgrading
 
-### To x.x.x (unreleased)
+### To 2.0.0
 
 The CarrierWave URLs are now built as in plain CarrierWave (see
 [CarrierWave Integration](#carrierwave-integration)), which changes some URLs.
@@ -318,18 +318,18 @@ the URL of the image and of every version:
 class ImageUploader < CarrierWave::Uploader::Base
   include Resizing::CarrierWave
 
-  process resize_to_limit: [1000] # ignored before x.x.x
+  process resize_to_limit: [1000] # ignored before 2.0.0
 
   version :thumb do
     process resize_to_fill: [200, 200]
   end
 end
 
-# before x.x.x
+# before 2.0.0
 user.image.url         # => ".../<public_id>/"
 user.image.url(:thumb) # => ".../<public_id>/c_fill,w_200,h_200"
 
-# x.x.x
+# 2.0.0
 user.image.url         # => ".../<public_id>/c_limit,w_1000"
 user.image.url(:thumb) # => ".../<public_id>/c_limit,w_1000/c_fill,w_200,h_200"
 ```
