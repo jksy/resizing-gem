@@ -97,7 +97,7 @@ client.confirm(response['id'])
 
 # 変換用の URL を生成する
 image_id = response['id']
-transformation_url = Resizing.url_from_image_id(image_id, nil, ['w_200', 'h_300'])
+transformation_url = Resizing.url_from_image_id(image_id, nil, [{ w: 200, h: 300 }])
 # => "https://img.resizing.net/projects/.../upload/images/.../w_200,h_300"
 ```
 
