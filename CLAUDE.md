@@ -25,7 +25,7 @@ CARRIERWAVE_VERSION=2.2 bundle exec rake test              # CarrierWave を変�
 bundle exec rubocop
 ```
 
-ローカルで実行できない場合、確認は CI に任せてよい。テストは `.github/workflows/test.yml`（Ruby 3.1〜4.0 × Rails 7.0〜8.1）、RuboCop は `.github/workflows/lint.yml`（Ruby 3.1）で走る。
+ローカルで実行できない場合、確認は CI に任せてよい。テストは `.github/workflows/test.yml`（Ruby 3.1〜4.1 × Rails 7.0〜8.1）、RuboCop は `.github/workflows/lint.yml`（Ruby 3.1）で走る。
 
 ## push 前チェック
 
