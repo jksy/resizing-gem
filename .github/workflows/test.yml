@@ -11,23 +11,13 @@ permissions:
 
 jobs:
   test:
-    name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }} / Faraday ${{ matrix.faraday }} / CarrierWave ${{ matrix.rails == '7.0' && '2.2' || '3.1' }}
+    name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }} / Faraday ${{ matrix.faraday }} / CarrierWave ${{ matrix.rails == '8.0' && '2.2' || '3.1' }}
     strategy:
       fail-fast: false
       matrix:
         ruby: ['3.3', '3.4', '4.0', '4.1']
-        rails: ['7.0', '7.1', '7.2', '8.0', '8.1']
+        rails: ['8.0', '8.1']
         faraday: ['1.10', '2.0']
-        exclude:
-          # Upstream does not support Ruby 4.x on Rails 7.0 / 7.1
-          - ruby: '4.0'
-            rails: '7.0'
-          - ruby: '4.0'
-            rails: '7.1'
-          - ruby: '4.1'
-            rails: '7.0'
-          - ruby: '4.1'
-            rails: '7.1'
 
     runs-on: ubuntu-22.04
 
@@ -35,7 +25,7 @@ jobs:
       RAILS_VERSION: ${{ matrix.rails }}
       FARADAY_VERSION: ${{ matrix.faraday }}
       # CarrierWave 2.2 only with the oldest Rails, 3.1 with the others
-      CARRIERWAVE_VERSION: ${{ matrix.rails == '7.0' && '2.2' || '3.1' }}
+      CARRIERWAVE_VERSION: ${{ matrix.rails == '8.0' && '2.2' || '3.1' }}
 
     steps:
       - uses: actions/checkout@v7.0.1

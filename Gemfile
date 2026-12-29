@@ -5,11 +5,11 @@ source 'https://rubygems.org'
 # Specify your gem's dependencies in resizing.gemspec
 gemspec
 
-# Allow testing against different Rails versions (e.g. RAILS_VERSION=7.1).
+# Allow testing against different Rails versions (e.g. RAILS_VERSION=8.0).
 # Unset, the newest supported Rails is used.
 rails_version = ENV['RAILS_VERSION'] || '8.1'
-# "~> 7.0" would allow any 7.x, so a major.minor version is pinned to that
-# minor series ("~> 7.0.0").
+# "~> 8.0" would allow any 8.x, so a major.minor version is pinned to that
+# minor series ("~> 8.0.0").
 rails_version = "#{rails_version}.0" if rails_version.count('.') == 1
 gem 'rails', "~> #{rails_version}"
 

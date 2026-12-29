@@ -19,7 +19,7 @@ class ResizingRailsApp < Rails::Application
   config.hosts.clear
   config.action_controller.allow_forgery_protection = false
   # Raise errors in the tests instead of rendering an error page
-  config.action_dispatch.show_exceptions = Rails::VERSION::MAJOR == 7 && Rails::VERSION::MINOR.zero? ? false : :none
+  config.action_dispatch.show_exceptions = :none
 end
 
 ResizingRailsApp.initialize!

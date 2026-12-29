@@ -11,7 +11,7 @@ Client and utilities for [Resizing](https://www.resizing.net/) - an image hostin
 ## Requirements
 
 - Ruby 3.3.0 or later (tested against 3.3, 3.4, 4.0 and 4.1)
-- Rails 7.0 or later for the CarrierWave integration (tested against 7.0, 7.1, 7.2, 8.0 and 8.1)
+- Rails 8.0 or later for the CarrierWave integration (tested against 8.0 and 8.1)
 - Faraday 1.x or 2.x (tested against 1.10 and the latest 2.x)
 - CarrierWave 2.2.5 or later, or 3.x, for the CarrierWave integration (tested against 2.2 and 3.1)
 
