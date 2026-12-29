@@ -10,7 +10,7 @@ Client and utilities for [Resizing](https://www.resizing.net/) - an image hostin
 
 ## Requirements
 
-- Ruby 3.1.0 or later (tested against 3.1, 3.2, 3.3, 3.4, 4.0 and 4.1)
+- Ruby 3.3.0 or later (tested against 3.3, 3.4, 4.0 and 4.1)
 - Rails 7.0 or later for the CarrierWave integration (tested against 7.0, 7.1, 7.2, 8.0 and 8.1)
 - Faraday 1.x or 2.x (tested against 1.10 and the latest 2.x)
 - CarrierWave 2.2.5 or later, or 3.x, for the CarrierWave integration (tested against 2.2 and 3.1)
@@ -414,7 +414,7 @@ The container provides:
 - MySQL 5.7 with the `resizing_gem_test` database, matching CI
 - `RAILS_VERSION` to test against another Rails version, matching the `RAILS_VERSION`
   switch in the `Gemfile` and in CI. Unset, the `Gemfile` picks the newest supported Rails
-  that runs on the current Ruby (8.1, or 7.2 on Ruby 3.1)
+  (8.1)
 
 Gems are installed into a named volume (`/usr/local/bundle`). `vendor/`, `.bundle/` and
 `.ruby-lsp/` are kept on their own volumes so that Ruby artifacts generated on the host do
@@ -425,12 +425,12 @@ copies are left untouched.
 
 #### Changing the Ruby version
 
-Ruby 3.1.7 is installed when the image is built, and `.ruby-version` is honoured on
+Ruby 3.3.14 is installed when the image is built, and `.ruby-version` is honoured on
 container creation. To switch to another version from inside the container:
 
 ```console
-$ rbenv install 3.3.12
-$ rbenv local 3.3.12    # writes .ruby-version (gitignored)
+$ rbenv install 3.4.13
+$ rbenv local 3.4.13    # writes .ruby-version (gitignored)
 $ bundle install
 ```
 

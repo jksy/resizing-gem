@@ -10,7 +10,7 @@
 
 ## 動作環境
 
-- Ruby 3.1.0 以上（3.1、3.2、3.3、3.4、4.0、4.1 でテスト）
+- Ruby 3.3.0 以上（3.3、3.4、4.0、4.1 でテスト）
 - CarrierWave 連携を使う場合は Rails 7.0 以上（7.0、7.1、7.2、8.0、8.1 でテスト）
 - Faraday 1.x または 2.x（1.10 と最新の 2.x でテスト）
 - CarrierWave 連携を使う場合は CarrierWave 2.2.5 以上または 3.x（2.2 と 3.1 でテスト）
@@ -342,17 +342,17 @@ CarrierWave 連携は `temporary` を指定済みなので、変更は要りま�
 
 - [rbenv](https://github.com/rbenv/rbenv) で管理する Ruby。コンテナ内でバージョンを切り替えられます（後述）
 - CI と同じ、`resizing_gem_test` データベースを持つ MySQL 5.7
-- 別の Rails バージョンでテストするための `RAILS_VERSION`。`Gemfile` と CI の `RAILS_VERSION` の切り替えと同じものです。指定しない場合、`Gemfile` は現在の Ruby で動く最新のサポート対象 Rails（8.1、Ruby 3.1 では 7.2）を選びます
+- 別の Rails バージョンでテストするための `RAILS_VERSION`。`Gemfile` と CI の `RAILS_VERSION` の切り替えと同じものです。指定しない場合、`Gemfile` は最新のサポート対象 Rails（8.1）を選びます
 
 gem は名前付きボリューム（`/usr/local/bundle`）にインストールされます。`vendor/`、`.bundle/`、`.ruby-lsp/` はそれぞれ専用のボリュームに置き、ホストで生成された Ruby の成果物がバインドマウント経由でコンテナに入り込まないようにしています。`vendor/` にはホストのライブラリに対してネイティブ拡張をビルドした gem が入り、`.bundle/config` は `BUNDLE_PATH` をそこに向け、`.ruby-lsp/` には Ruby LSP 拡張機能がインストールした gem が記録されるためです。ホスト側のファイルには手を加えません。
 
 #### Ruby のバージョンを変える
 
-イメージのビルド時に Ruby 3.1.7 がインストールされ、コンテナ作成時には `.ruby-version` に従います。コンテナ内で別のバージョンに切り替えるには次を実行します。
+イメージのビルド時に Ruby 3.3.14 がインストールされ、コンテナ作成時には `.ruby-version` に従います。コンテナ内で別のバージョンに切り替えるには次を実行します。
 
 ```console
-$ rbenv install 3.3.12
-$ rbenv local 3.3.12    # .ruby-version を書き込む（gitignore 済み）
+$ rbenv install 3.4.13
+$ rbenv local 3.4.13    # .ruby-version を書き込む（gitignore 済み）
 $ bundle install
 ```
 
