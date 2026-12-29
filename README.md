@@ -411,7 +411,7 @@ The container provides:
 
 - Ruby managed by [rbenv](https://github.com/rbenv/rbenv), so the version can be changed
   from inside the container (see below)
-- MySQL 5.7 with the `resizing_gem_test` database, matching CI
+- MySQL 8.4 with the `resizing_gem_test` database, matching CI
 - `RAILS_VERSION` to test against another Rails version, matching the `RAILS_VERSION`
   switch in the `Gemfile` and in CI. Unset, the `Gemfile` picks the newest supported Rails
   (8.1)

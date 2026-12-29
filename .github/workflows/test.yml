@@ -19,7 +19,7 @@ jobs:
         rails: ['8.0', '8.1']
         faraday: ['1.10', '2.0']
 
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     env:
       RAILS_VERSION: ${{ matrix.rails }}
@@ -30,15 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: mirromutth/mysql-action@v1.1
-        with:
-          host port: 3306
-          container port: 3306
-          character set server: 'utf8mb4'
-          collation server: 'utf8mb4_general_ci'
-          mysql version: '5.7'
-          mysql database: 'resizing_gem_test'
-          mysql root password: secret
+      - name: Start MySQL
+        run: docker compose up -d --wait mysql
 
       - name: "Install ruby dependencies"
         run: |
