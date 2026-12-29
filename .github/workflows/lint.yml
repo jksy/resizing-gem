@@ -25,7 +25,7 @@ jobs:
       - uses: ruby/setup-ruby@v1.353.0
         with:
           # Matches the devcontainer, so local and CI report the same offenses
-          ruby-version: '3.1'
+          ruby-version: '3.3'
           bundler-cache: false
 
       - name: bundle install

@@ -12,7 +12,7 @@ Gem::Specification.new do |spec|
   spec.description   = 'Client and utilities for Resizing '
   spec.homepage      = 'https://github.com/jksy/resizing-gem'
   spec.license       = 'MIT'
-  spec.required_ruby_version = Gem::Requirement.new('>= 3.1.0')
+  spec.required_ruby_version = Gem::Requirement.new('>= 3.3.0')
 
   spec.metadata['allowed_push_host'] = 'https://rubygems.org'
 
@@ -33,8 +33,7 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency 'faraday-multipart', '>= 1.0'
   spec.add_development_dependency 'carrierwave', '>= 2.2.5', '< 4'
   spec.add_development_dependency 'fog-aws'
-  # minitest 6 needs Ruby 3.2+, so Ruby 3.1 keeps resolving to 5.x.
-  spec.add_development_dependency 'minitest', '>= 5.16', '< 7'
+  spec.add_development_dependency 'minitest', '~> 6.0'
   spec.add_development_dependency 'minitest-ci'
   # minitest/mock moved out of minitest into this gem in minitest 6.
   spec.add_development_dependency 'minitest-mock'

@@ -6,7 +6,7 @@ services:
       args:
         # Default Ruby version. Other versions can be installed from inside the
         # container with `rbenv install`, so this rarely needs changing.
-        RUBY_VERSION: 3.1.7
+        RUBY_VERSION: 3.3.14
     command: sleep infinity
     environment:
       # test/test_helper.rb reads these to build the ActiveRecord connection.
@@ -17,7 +17,7 @@ services:
       MYSQL_USER: root
       MYSQL_PASSWORD: secret
       # RAILS_VERSION is left unset on purpose: the Gemfile then picks the newest
-      # Rails that runs on the container's Ruby. Set it here to pin another version.
+      # supported Rails. Set it here to pin another version.
     volumes:
       - ..:/workspaces/resizing-gem:cached
       - bundle:/usr/local/bundle

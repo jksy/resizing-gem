@@ -4,7 +4,7 @@ FROM mcr.microsoft.com/devcontainers/base:${VARIANT}
 
 # Ruby installed and set as the rbenv global version. Matches .ruby-version.
 # Other versions can be installed from inside the container with `rbenv install`.
-ARG RUBY_VERSION=3.1.7
+ARG RUBY_VERSION=3.3.14
 
 # Build dependencies for ruby-build, plus what the mysql2 gem needs.
 # The MySQL packages match .github/workflows/test.yml.
