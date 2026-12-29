@@ -1,5 +1,5 @@
-# Debian variant of the base image (bookworm / bullseye)
-ARG VARIANT=bookworm
+# Variant of the base image. Matches the runner in .github/workflows/test.yml.
+ARG VARIANT=ubuntu24.04
 FROM mcr.microsoft.com/devcontainers/base:${VARIANT}
 
 # Ruby installed and set as the rbenv global version. Matches .ruby-version.

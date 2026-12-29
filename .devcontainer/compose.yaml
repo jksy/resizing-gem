@@ -20,7 +20,9 @@ services:
       # supported Rails. Set it here to pin another version.
     volumes:
       - ..:/workspaces/resizing-gem:cached
-      - bundle:/usr/local/bundle
+      # Native extensions are linked against the libraries of the base image, so
+      # the volume is named after it: gems built on Debian do not load on Ubuntu
+      - bundle-ubuntu24.04:/usr/local/bundle
       # Not shared with the host: see the Dockerfile
       - vendor:/workspaces/resizing-gem/vendor
       - bundle-config:/workspaces/resizing-gem/.bundle
@@ -53,7 +55,7 @@ services:
       start_period: 30s
 
 volumes:
-  bundle:
+  bundle-ubuntu24.04:
   vendor:
   bundle-config:
   ruby-lsp:
