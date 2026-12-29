@@ -78,14 +78,9 @@ module Resizing
     def test_rolled_back_save_leaves_no_image
       model = prepare_model
 
-      if carrierwave3?
-        # CarrierWave 3.x は保存中 (after_save) に確定し、ロールバックされると追加した画像を削除する
-        VCR.use_cassette('carrier_wave_test/confirm', record: :none) do
-          assert_vcr_requests_made('carrier_wave_test/remove_resizing_picture') { save_and_roll_back(model) }
-        end
-      else
-        # CarrierWave 2.x はコミット後に確定するので、ロールバックされると確定しない (一時画像は期限で削除される)
-        assert_vcr_no_requests('carrier_wave_test/confirm') { save_and_roll_back(model) }
+      # CarrierWave は保存中 (after_save) に確定し、ロールバックされると追加した画像を削除する
+      VCR.use_cassette('carrier_wave_test/confirm', record: :none) do
+        assert_vcr_requests_made('carrier_wave_test/remove_resizing_picture') { save_and_roll_back(model) }
       end
     end
 

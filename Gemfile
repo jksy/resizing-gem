@@ -18,12 +18,10 @@ gem 'rails', "~> #{rails_version}"
 faraday_version = ENV['FARADAY_VERSION']
 gem 'faraday', "~> #{faraday_version}" if faraday_version
 
-# Allow testing against different CarrierWave versions (e.g. CARRIERWAVE_VERSION=2.2).
+# Allow testing against different CarrierWave versions (e.g. CARRIERWAVE_VERSION=3.1).
 # Unset, the gemspec constraint picks the latest release.
-# Bundler before 4 lets this line replace the gemspec constraint, so its lower
-# bound is repeated: CarrierWave 2.2.0 does not load without mimemagic/overlay.
 carrierwave_version = ENV['CARRIERWAVE_VERSION']
-gem 'carrierwave', "~> #{carrierwave_version}", '>= 2.2.5' if carrierwave_version
+gem 'carrierwave', "~> #{carrierwave_version}" if carrierwave_version
 
 gem 'byebug'
 gem 'mysql2'
