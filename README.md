@@ -177,6 +177,14 @@ The supported processes are `resize_to_limit`, `resize_to_fill`, `resize_to_fit`
 honoured. When the column is blank, `url` returns `default_url` of the requested version, as
 in plain CarrierWave.
 
+**Unsupported CarrierWave features**
+
+- Use `mount_uploader` with one public ID per column. `mount_uploaders` stores an array
+  of identifiers, which the URL builder cannot parse as a single public ID.
+- `process convert: 'webp'` is not supported and raises `NotImplementedError` when the
+  URL is built. Use `process transformation: { format: 'webp' }` to request WebP in the
+  URL (`f_webp`). This leaves the original upload unchanged.
+
 **Difference from CarrierWave: conditions of `process`**
 
 The `if:` / `unless:` conditions of `process` are checked every time `url` is called, not
