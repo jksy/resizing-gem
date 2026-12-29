@@ -16,8 +16,9 @@ Client and utilities for [Resizing](https://www.resizing.net/) - an image hostin
 - CarrierWave 3.1 or later in the 3.x series for the CarrierWave integration (tested against 3.1)
 
 The exact combinations exercised in CI are listed in `.github/workflows/test.yml`.
-Support for a Ruby or Rails series that has reached upstream end-of-life may be dropped in
-a minor release; such changes are announced in the release notes.
+Support for a Ruby or Rails series that has reached upstream end-of-life, or for an older
+major version of CarrierWave, may be dropped in a minor release; such changes are announced
+in the release notes.
 
 ## Installation
 
@@ -294,7 +295,7 @@ The image is deleted from Resizing when CarrierWave removes the file:
 
 ## Upgrading
 
-### To x.x.x (unreleased)
+### To 2.1.0
 
 The CarrierWave integration now requires CarrierWave 3.1 or later. Upgrade CarrierWave
 along with this gem, following
