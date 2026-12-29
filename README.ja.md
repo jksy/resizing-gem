@@ -16,7 +16,7 @@
 - CarrierWave 連携を使う場合は CarrierWave 3.1 以上の 3.x（3.1 でテスト）
 
 CI でテストしている組み合わせは `.github/workflows/test.yml` を参照してください。
-上流のサポートが終了した Ruby・Rails のシリーズは、マイナーリリースでサポートを終了することがあります。その場合はリリースノートでお知らせします。
+上流のサポートが終了した Ruby・Rails のシリーズと、CarrierWave の古いメジャーバージョンは、マイナーリリースでサポートを終了することがあります。その場合はリリースノートでお知らせします。
 
 ## インストール
 
@@ -249,7 +249,7 @@ Resizing の画像は CarrierWave がファイルを削除するときに削除�
 
 ## アップグレード
 
-### x.x.x へのアップグレード（未リリース）
+### 2.1.0 へのアップグレード
 
 CarrierWave 連携には CarrierWave 3.1 以上が必要になりました。[CarrierWave のアップグレード手順](https://github.com/carrierwaveuploader/carrierwave#upgrading-from-2x-or-earlier)に従って、この gem と一緒に CarrierWave も上げてください。CarrierWave 3.x では、画像を削除するタイミングが変わります。
 
