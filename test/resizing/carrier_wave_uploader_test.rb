@@ -152,7 +152,6 @@ module Resizing
     end
 
     def test_process_with_unless_condition_is_skipped_when_condition_is_true
-      # CarrierWave 2.x の process は unless: に対応していないので、条件の評価だけを確かめる
       uploader = model_with_image(ConditionalProcessModel).resizing_picture
 
       assert uploader.send(:process_applicable?, :resize_to_fill, [10, 10], :never?, :unless)

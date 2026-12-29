@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }} / Faraday ${{ matrix.faraday }} / CarrierWave ${{ matrix.rails == '8.0' && '2.2' || '3.1' }}
+    name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }} / Faraday ${{ matrix.faraday }} / CarrierWave 3.1
     strategy:
       fail-fast: false
       matrix:
@@ -24,8 +24,7 @@ jobs:
     env:
       RAILS_VERSION: ${{ matrix.rails }}
       FARADAY_VERSION: ${{ matrix.faraday }}
-      # CarrierWave 2.2 only with the oldest Rails, 3.1 with the others
-      CARRIERWAVE_VERSION: ${{ matrix.rails == '8.0' && '2.2' || '3.1' }}
+      CARRIERWAVE_VERSION: '3.1'
 
     steps:
       - uses: actions/checkout@v7.0.1

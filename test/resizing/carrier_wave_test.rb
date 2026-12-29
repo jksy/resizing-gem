@@ -51,17 +51,11 @@ module Resizing
       model = prepare_model TestModel
       model.save!
 
-      if carrierwave3?
-        # CarrierWave 3.x は remove_<column>! の時点で画像を削除する
-        assert_vcr_requests_made 'carrier_wave_test/remove_resizing_picture' do
-          model.remove_resizing_picture!
-        end
-        model.save!
-      else
-        # CarrierWave 2.x は remove_<column>! ではカラムを空にするだけで、保存時に削除する
-        assert_vcr_no_requests('carrier_wave_test/remove_resizing_picture') { model.remove_resizing_picture! }
-        assert_vcr_requests_made('carrier_wave_test/remove_resizing_picture') { model.save! }
+      # CarrierWave は remove_<column>! の時点で画像を削除する
+      assert_vcr_requests_made 'carrier_wave_test/remove_resizing_picture' do
+        model.remove_resizing_picture!
       end
+      model.save!
 
       assert_nil TestModel.find(model.id).read_attribute(:resizing_picture)
     end
@@ -576,75 +570,26 @@ module Resizing
       model = prepare_model TestModel
       model.save!
 
-      if carrierwave3?
-        # CarrierWave 3.x は空の値の代入を画像の削除として扱う
-        assert_vcr_requests_made 'carrier_wave_test/remove_resizing_picture' do
-          model.resizing_picture = nil
-          model.save!
-        end
-
-        assert_nil model.read_attribute(:resizing_picture)
-      else
-        # CarrierWave 2.x では空の値の代入を無視するが、3.x で削除になることを警告する
-        _out, err = capture_io do
-          assert_vcr_no_requests 'carrier_wave_test/save' do
-            model.resizing_picture = nil
-            model.save!
-          end
-        end
-
-        assert_includes err, Resizing::CarrierWave::BLANK_ASSIGNMENT_MESSAGE
-
-        assert_equal expect_identifier, model.read_attribute(:resizing_picture)
-        assert_equal "#{expect_url}/c_limit,w_1000", model.resizing_picture_url
+      # CarrierWave は空の値の代入を画像の削除として扱う
+      assert_vcr_requests_made 'carrier_wave_test/remove_resizing_picture' do
+        model.resizing_picture = nil
+        model.save!
       end
+
+      assert_nil model.read_attribute(:resizing_picture)
     end
 
     def test_assigning_blank_string
       model = prepare_model TestModel
       model.save!
 
-      if carrierwave3?
-        # CarrierWave 3.x は空の値の代入を画像の削除として扱う
-        assert_vcr_requests_made 'carrier_wave_test/remove_resizing_picture' do
-          model.resizing_picture = ''
-          model.save!
-        end
-
-        assert_nil model.read_attribute(:resizing_picture)
-      else
-        # CarrierWave 2.x では空の値の代入を無視するが、3.x で削除になることを警告する
-        _out, err = capture_io do
-          assert_vcr_no_requests 'carrier_wave_test/save' do
-            model.resizing_picture = ''
-            model.save!
-          end
-        end
-
-        assert_includes err, Resizing::CarrierWave::BLANK_ASSIGNMENT_MESSAGE
-
-        assert_equal expect_identifier, model.read_attribute(:resizing_picture)
-      end
-    end
-
-    def test_blank_assignment_warns_only_on_carrierwave2
-      # CI のジョブごとに CarrierWave のバージョンは 1 つなので、両方の分岐をここで通す
-      model = prepare_model TestModel
-      model.save!
-      uploader = model.resizing_picture
-
-      uploader.stub(:carrierwave3?, false) do
-        assert_output('', /#{Regexp.escape(Resizing::CarrierWave::BLANK_ASSIGNMENT_MESSAGE)}/) { uploader.cache!(nil) }
-      end
-      uploader.stub(:carrierwave3?, true) do
-        assert_output('', '') { uploader.cache!(nil) }
+      # CarrierWave は空の値の代入を画像の削除として扱う
+      assert_vcr_requests_made 'carrier_wave_test/remove_resizing_picture' do
+        model.resizing_picture = ''
+        model.save!
       end
 
-      # 画像の無い (新規レコードなど) カラムへの代入では警告しない
-      new_uploader = TestModel.new.resizing_picture
-      new_uploader.stub(:carrierwave3?, false) do
-        assert_output('', '') { new_uploader.cache!(nil) }
-      end
+      assert_nil model.read_attribute(:resizing_picture)
     end
 
     def test_assigning_plain_file_object_uploads_image

@@ -13,7 +13,7 @@ Client and utilities for [Resizing](https://www.resizing.net/) - an image hostin
 - Ruby 3.3.0 or later (tested against 3.3, 3.4, 4.0 and 4.1)
 - Rails 8.0 or later for the CarrierWave integration (tested against 8.0 and 8.1)
 - Faraday 1.x or 2.x (tested against 1.10 and the latest 2.x)
-- CarrierWave 2.2.5 or later, or 3.x, for the CarrierWave integration (tested against 2.2 and 3.1)
+- CarrierWave 3.1 or later in the 3.x series for the CarrierWave integration (tested against 3.1)
 
 The exact combinations exercised in CI are listed in `.github/workflows/test.yml`.
 Support for a Ruby or Rails series that has reached upstream end-of-life may be dropped in
@@ -228,13 +228,8 @@ saving the model confirms it. When the model is never saved, e.g. because a vali
 fails, the image is left unconfirmed and Resizing deletes it when it expires, so no orphan
 image is left behind.
 
-When the transaction is rolled back, no image is left behind either, but how depends on
-the CarrierWave version:
-
-- CarrierWave 2.x confirms the image after commit, so the image is left unconfirmed and
-  Resizing deletes it when it expires
-- CarrierWave 3.x confirms the image when the model is saved, before commit, and deletes it
-  when the transaction is rolled back
+When the transaction is rolled back, no image is left behind either: the image is confirmed
+when the model is saved, before commit, and deleted when the transaction is rolled back.
 
 The temporary image expires after Resizing's default period. Override `cache_expires_in`
 (in seconds) to change it, e.g. when a form may be kept open for a long time:
@@ -289,21 +284,26 @@ invalid cache name.
 
 #### Removing images
 
-The image is deleted from Resizing when CarrierWave removes the file, so when it happens
-follows the CarrierWave version:
+The image is deleted from Resizing when CarrierWave removes the file:
 
-| Operation | CarrierWave 2.x | CarrierWave 3.x |
-|---|---|---|
-| `remove_<column>!` | deleted on save | deleted immediately |
-| Assigning `nil` or `''` to the column | ignored (the image is kept) | deleted on save |
-| Assigning another image | the previous image is deleted on save | the previous image is deleted on save |
-
-Assigning `nil` or `''` is the one exception on CarrierWave 2.x: plain CarrierWave 2.x
-deletes the file, but this gem keeps the image, and prints a warning because the image is
-deleted after upgrading to CarrierWave 3.x. Use `remove_<column>!` to delete the image, or
-leave the column unassigned to keep it.
+| Operation | When the image is deleted |
+|---|---|
+| `remove_<column>!` | immediately |
+| Assigning `nil` or `''` to the column | on save |
+| Assigning another image | on save (the previous image) |
 
 ## Upgrading
+
+### To x.x.x (unreleased)
+
+The CarrierWave integration now requires CarrierWave 3.1 or later. Upgrade CarrierWave
+along with this gem, following
+[its upgrade guide](https://github.com/carrierwaveuploader/carrierwave#upgrading-from-2x-or-earlier).
+On CarrierWave 3.x, the images are deleted at different times:
+
+- Assigning `nil` or `''` to the column deletes the image on save. It was ignored on
+  CarrierWave 2.x, so leave the column unassigned to keep the image.
+- `remove_<column>!` deletes the image immediately, not on save.
 
 ### To 2.0.0
 

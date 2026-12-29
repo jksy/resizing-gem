@@ -21,7 +21,7 @@ bundle exec rake ci                                         # RuboCop + テス�
 bundle exec rake test                                       # 全件
 bundle exec ruby -Itest -Ilib test/resizing/client_test.rb  # 単一ファイル
 RAILS_VERSION=8.0 bundle exec rake test                     # Rails バージョンを変えて実行（既定は 8.1）
-CARRIERWAVE_VERSION=2.2 bundle exec rake test              # CarrierWave を変えて実行（既定は最新。切り替えたら先に bundle install）
+CARRIERWAVE_VERSION=3.1 bundle exec rake test              # CarrierWave を変えて実行（既定は最新。切り替えたら先に bundle install）
 bundle exec rubocop
 ```
 

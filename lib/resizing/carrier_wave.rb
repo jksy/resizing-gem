@@ -7,11 +7,6 @@ require 'resizing/carrier_wave/storage/remote'
 module Resizing
   # rubocop:disable Metrics/ModuleLength
   module CarrierWave
-    BLANK_ASSIGNMENT_MESSAGE = '[resizing] Assigning nil or an empty string to a column with an image ' \
-                               'keeps the image on CarrierWave 2.x, but deletes it on CarrierWave 3.x ' \
-                               'as plain CarrierWave does. Use remove_<column>! to delete the image, ' \
-                               'or do not assign the column to keep it.'
-
     class Railtie < ::Rails::Railtie
       # Railtie skelton codes
       rake_tasks do
@@ -47,7 +42,7 @@ module Resizing
       file
     end
 
-    # CarrierWave 3.x reads #path of the removed uploaders again after commit
+    # CarrierWave reads #path of the removed uploaders again after commit
     # (Mounter#remove_previous), and #file would retrieve the deleted image from the
     # identifier and delete it again, so the identifier is dropped with the image.
     def remove!
@@ -113,7 +108,7 @@ module Resizing
 
     # Resizing has no cache storage, so the file is uploaded to Resizing here as a
     # temporary image instead of being copied to a local workfile. The temporary image
-    # is confirmed by #store! when the model is saved (after commit with ActiveRecord);
+    # is confirmed by #store! when the model is saved;
     # when the model is never saved, e.g. on a validation error, Resizing deletes it at
     # its expires_at (see #cache_expires_in).
     #
@@ -123,10 +118,7 @@ module Resizing
     # The callbacks that do not fit the Resizing flow (process! and cache_versions!)
     # are disabled below.
     def cache!(new_file)
-      if new_file.nil?
-        warn_blank_assignment
-        return
-      end
+      return if new_file.nil?
 
       # CallbackFile responds to #extension / #content_type / #size, which the
       # before :cache callbacks need, with the extension derived from the content type
@@ -161,7 +153,6 @@ module Resizing
     # raises CarrierWave::InvalidParameter, which CarrierWave ignores as it does an
     # invalid cache name.
     def retrieve_from_cache!(cache_name)
-      warn_blank_assignment if cache_name.blank?
       with_callbacks(:retrieve_from_cache, cache_name) do
         public_id = temporary_public_id_from(cache_name)
         @cache_id = public_id
@@ -231,7 +222,7 @@ module Resizing
       # NOP
     end
 
-    # deduplicate is called by CarrierWave 3.x before saving, and appends "(2)" to the
+    # deduplicate is called by CarrierWave before saving, and appends "(2)" to the
     # identifier when it equals one of the replaced images.
     # Disable on Resizing, because the identifier is the public id given by Resizing,
     # which must be written to the column as is.
@@ -258,22 +249,8 @@ module Resizing
 
     private
 
-    # On CarrierWave 2.x, #filename (the column) is the identifier of the blank uploader
-    # made for nil / '', so the column and the image are kept, unlike plain CarrierWave.
-    # CarrierWave 3.x does not read #filename there and deletes the image.
-    def warn_blank_assignment
-      return if carrierwave3?
-      return if read_column.blank?
-
-      warn BLANK_ASSIGNMENT_MESSAGE
-    end
-
-    def carrierwave3?
-      Gem::Version.new(::CarrierWave::VERSION) >= Gem::Version.new('3')
-    end
-
     # Evaluates the :if / :unless condition of a process in the same way as
-    # CarrierWave's process! (CarrierWave 2.x only supports :if and has no condition type).
+    # CarrierWave's #process!.
     def process_applicable?(method, args, condition = nil, condition_type = nil)
       return true unless condition
 

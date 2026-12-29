@@ -19,7 +19,7 @@ module Resizing
           f
         end
 
-        # NOTE: CarrierWave 2.2.x never reaches here (Uploader::Remove#remove! calls
+        # NOTE: CarrierWave 3.x never reaches here (Uploader::Remove#remove! calls
         # @file.delete directly), but newer versions may remove through the storage.
         # File#delete takes no argument and resolves the image to delete by itself, so
         # reuse the given file when it is already ours instead of building a new one.
