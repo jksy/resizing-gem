@@ -341,7 +341,7 @@ CarrierWave 連携は `temporary` を指定済みなので、変更は要りま�
 コンテナには次のものが用意されています。
 
 - [rbenv](https://github.com/rbenv/rbenv) で管理する Ruby。コンテナ内でバージョンを切り替えられます（後述）
-- CI と同じ、`resizing_gem_test` データベースを持つ MySQL 5.7
+- CI と同じ、`resizing_gem_test` データベースを持つ MySQL 8.4
 - 別の Rails バージョンでテストするための `RAILS_VERSION`。`Gemfile` と CI の `RAILS_VERSION` の切り替えと同じものです。指定しない場合、`Gemfile` は最新のサポート対象 Rails（8.1）を選びます
 
 gem は名前付きボリューム（`/usr/local/bundle`）にインストールされます。`vendor/`、`.bundle/`、`.ruby-lsp/` はそれぞれ専用のボリュームに置き、ホストで生成された Ruby の成果物がバインドマウント経由でコンテナに入り込まないようにしています。`vendor/` にはホストのライブラリに対してネイティブ拡張をビルドした gem が入り、`.bundle/config` は `BUNDLE_PATH` をそこに向け、`.ruby-lsp/` には Ruby LSP 拡張機能がインストールした gem が記録されるためです。ホスト側のファイルには手を加えません。
