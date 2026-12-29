@@ -1,7 +1,10 @@
 name: labeler
 
+# GitHub blocks pull_request_target in public repositories by default, so
+# this runs on pull_request. PRs from forks get a read-only token there and
+# are skipped: label them by hand.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize
@@ -11,6 +14,7 @@ permissions: {}
 
 jobs:
   labeler:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read

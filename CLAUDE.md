@@ -46,7 +46,7 @@ PRE_PUSH_SKIP_TESTS=1 git push   # RuboCop だけにしてテストを省く
 - **PR には種別ラベルを必ず 1 つ付ける**（`enhancement` / `improvement` / `bug` / `security` / `documentation` / `housekeeping` / `breaking change` のいずれか）。リリースノートのカテゴリ分け（`.github/release.yml`）に使われる
   - `improvement` は gem の機能改善。CI・開発環境の整備など利用者に見えない変更は `housekeeping`
   - バージョンバンプだけの PR には `release` を付ける（リリースノートから除外される）
-  - `ruby` / `tests` / `github_actions` / `documentation` / `dependencies` は `.github/labeler.yml` で自動付与される。種別ラベルは自動では付かない
+  - `ruby` / `tests` / `github_actions` / `documentation` / `dependencies` は `.github/labeler.yml` で自動付与される。種別ラベルは自動では付かない。fork からの PR では動かないので、すべて手で付ける
 - Issue 番号は PR タイトルに含めず、PR 説明に `Closes #N` と書く
 - 公開 API を変える場合は `breaking change` ラベルを付け、README も更新する。利用者側で対応が要る変更は、README（英・日）の「アップグレード」節に、バージョン未定の見出し（`### To x.x.x (unreleased)` / `### x.x.x へのアップグレード（未リリース）`）で移行方法を書く
 
