@@ -156,6 +156,14 @@ user.image.thumb.url   # => user.image.url(:thumb) と同じ
 
 使える `process` は `resize_to_limit` / `resize_to_fill` / `resize_to_fit` / `transformation`（`{ quality:, format:, fetch_format: }`）です。`process` の `if:` / `unless:` 条件にも従います。カラムが空のときは、通常の CarrierWave と同じく、指定したバージョンの `default_url` を返します。
 
+**対応していない CarrierWave の機能**
+
+- `mount_uploader` を使い、1 カラムに 1 つの public ID を保存してください。`mount_uploaders`
+  が保存する識別子の配列は、URL の生成時に単一の public ID として解析できません。
+- `process convert: 'webp'` は未対応で、URL の生成時に `NotImplementedError` が発生します。
+  WebP で配信するには `process transformation: { format: 'webp' }` を使ってください。
+  URL に `f_webp` が付き、アップロードした元画像はそのまま残ります。
+
 **CarrierWave との違い：`process` の条件**
 
 `process` の `if:` / `unless:` の条件は、アップロード時ではなく、`url` を呼ぶたびに評価されます。条件の中で `file.content_type` などファイルの情報を取得するメソッドを呼ぶと、Resizing の metadata API へのリクエストが必要になるため、一覧画面など件数が多いと時間がかかります。API が失敗した場合、`content_type` は `nil` になります。また、条件に渡る `file` は手元にある画像ファイルではありません。そのため、`MiniMagick::Image.open(file.path)` のように画像を開いて判定する条件は、`url` を呼ぶたびに例外になります。
